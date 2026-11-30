@@ -18,7 +18,9 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#0f172a;font-family:var(--font);color:var(--ink);user-select:none;-webkit-user-select:none}
-#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;max-width:1600px;margin:0 auto;background:var(--sky2)}
+#app{height:100vh;height:100dvh;width:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);max-width:1600px;margin:0 auto;background:var(--sky2);overflow:hidden}
+#app > *{min-width:0}
+.ls{display:none}
 
 /* ===== HUD ===== */
 #hud{display:flex;align-items:center;gap:14px;padding:8px 16px;background:linear-gradient(180deg,var(--hud2),var(--hud1));color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.2);z-index:5}
@@ -111,8 +113,8 @@ html,body{height:100%;overflow:hidden;background:#0f172a;font-family:var(--font)
 #display.wait{border-color:#f59e0b}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 #hint{color:#94a3b8;font-size:13px;font-weight:600;white-space:nowrap}
-#keypad{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
-.key{height:clamp(52px,7.5vh,74px);border:0;border-radius:14px;font-family:var(--font);font-size:clamp(24px,3.6vh,36px);font-weight:800;cursor:pointer;color:#0f172a;
+#keypad{flex:1;min-width:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.key{min-width:0;padding:0;height:clamp(52px,7.5vh,74px);border:0;border-radius:14px;font-family:var(--font);font-size:clamp(24px,3.6vh,36px);font-weight:800;cursor:pointer;color:#0f172a;
   background:linear-gradient(180deg,#fff,#e2e8f0);box-shadow:0 5px 0 #94a3b8;transition:transform .05s,box-shadow .05s}
 .key:active,.key.pressed{transform:translateY(4px);box-shadow:0 1px 0 #94a3b8}
 .key.back{background:linear-gradient(180deg,#fdba74,#fb923c);box-shadow:0 5px 0 #c2410c;color:#fff}
@@ -137,12 +139,20 @@ html,body{height:100%;overflow:hidden;background:#0f172a;font-family:var(--font)
 
 @media (max-width:820px){
   #controls{flex-direction:column;gap:8px;padding:8px 10px}
-  #keypad{width:100%;grid-template-columns:repeat(6,1fr);gap:6px}
+  #keypad{width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
   .key{height:clamp(44px,6vh,60px)}
-  #display{height:54px;font-size:40px}
+  #displayWrap{width:100%}
+  #display{height:54px;font-size:40px;min-width:0;width:min(240px,70%)}
   #hint{display:none}
-  #hud{gap:8px;padding:6px 10px}
+  #hud{gap:6px;padding:6px 8px}
   #hud .title{display:none}
+  .pill{padding:3px 9px;font-size:15px;gap:4px}
+  #hearts{font-size:12px;letter-spacing:0}
+  .iconbtn{width:34px;height:34px;font-size:17px;border-radius:10px;flex:0 0 auto}
+  .lw{display:none}.ls{display:inline}
+  #depotSign{font-size:10px;padding:1px 6px;letter-spacing:0}
+  #depot{width:44px;border-left-width:4px}
+  #depot .door{margin:3px 4px 0 4px;border-width:2px}
   .platform{flex-basis:18%}
   .peron small{display:none}
 }
@@ -154,7 +164,7 @@ html,body{height:100%;overflow:hidden;background:#0f172a;font-family:var(--font)
     <div class="title">🚌 Zajezdnia Tabliczki Mnożenia</div>
     <div class="spacer"></div>
     <div class="pill" id="scorePill">⭐ <span id="score">0</span></div>
-    <div class="pill">Poziom <span id="level">1</span></div>
+    <div class="pill"><span class="lw">Poziom</span><span class="ls">Poz.</span> <span id="level">1</span></div>
     <div class="pill" id="hearts"></div>
     <button class="iconbtn" id="muteBtn" title="Dźwięk">🔊</button>
     <button class="iconbtn" id="pauseBtn" title="Pauza">⏸</button>
@@ -191,6 +201,7 @@ html,body{height:100%;overflow:hidden;background:#0f172a;font-family:var(--font)
       <li>Na autobusie pojawia się działanie, np. <b>6 × 7</b></li>
       <li>Wpisz wynik klawiaturą lub przyciskami — <b>nie trzeba naciskać Enter</b>!</li>
       <li>Dobry wynik = autobus odjeżdża, a Ty dostajesz ⭐</li>
+      <li>Z każdym poziomem działania są trudniejsze, a od 5. poziomu pojawia się też dzielenie, np. <b>56 : 8</b></li>
       <li>Nie każ pasażerom czekać za długo — masz 5 serduszek ❤️</li>
     </ul>
     <p id="bestStart"></p>
@@ -365,8 +376,29 @@ function params(){
     maxBuses: maxB,
     interval: Math.max(1.6, 6.5 - 0.5*L),
     patience: Math.max(9, 28 - 1.7*L),
-    maxFactor: L <= 1 ? 5 : L === 2 ? 7 : 10
+    divChance: L < 5 ? 0 : Math.min(0.45, 0.15 + 0.06*(L-5))   // udział dzielenia
   };
+}
+
+/* Waga (szansa wylosowania) czynnika w zależności od poziomu.
+   Czynniki 1, 2 i 10 z każdym poziomem tracą na znaczeniu,
+   a 3–9 (zwłaszcza 6–9) pojawiają się coraz częściej. */
+function factorWeight(f, L){
+  if (L === 1 && f > 5 && f !== 10) return 0;          // poziom 1: tylko 1–5 i 10
+  if (L === 2 && f > 7 && f !== 10) return 0;          // poziom 2: dochodzą 6 i 7
+  if (f === 1)  return Math.max(0.03, 0.8 - 0.25*(L-1));
+  if (f === 2 || f === 10) return Math.max(0.08, 1.5 - 0.3*(L-1));
+  if (f === 5)  return Math.max(0.5, 1.2 - 0.08*(L-1));
+  if (f <= 4)   return 1 + 0.1*(L-1);                   // 3, 4
+  return Math.min(3.5, 0.8 + 0.4*(L-1));                // 6, 7, 8, 9
+}
+function pickFactor(L){
+  const w = [];
+  let sum = 0;
+  for (let f=1; f<=10; f++){ const x = factorWeight(f, L); w.push(x); sum += x; }
+  let r = Math.random()*sum;
+  for (let f=1; f<=10; f++){ r -= w[f-1]; if (r <= 0) return f; }
+  return 7;
 }
 
 let best = 0;
@@ -374,21 +406,31 @@ try { best = parseInt(localStorage.getItem('zajezdnia_best')||'0',10) || 0; } ca
 function saveBest(){ try { localStorage.setItem('zajezdnia_best', String(best)); } catch(e) {} }
 
 /* ================== AUTOBUSY ================== */
-function makePair(){
-  const p = params();
-  const active = G.buses.filter(b => b.state !== 'leaving').map(b => b.product);
-  let a, b;
-  for (let t=0;t<80;t++){
-    a = rand(2,p.maxFactor); b = rand(2,p.maxFactor);
-    if (G.level >= 4 && Math.random() < 0.08) a = 1;           // czasem łatwiejsze
-    const key = Math.min(a,b)+'x'+Math.max(a,b);
-    if (active.includes(a*b)) continue;
-    if (G.recent.includes(key) && t < 60) continue;
-    G.recent.push(key); if (G.recent.length > 8) G.recent.shift();
+/* Zwraca zadanie: { label: tekst na autobusie, answer: oczekiwany wynik } */
+function makeTask(){
+  const L = G.level, p = params();
+  const active = G.buses.filter(b => b.state !== 'leaving').map(b => b.answer);
+  let task = null;
+  for (let t=0;t<100;t++){
+    let a = pickFactor(L), b = pickFactor(L);
+    // na wyższych poziomach co najmniej jeden czynnik z zakresu 3–9
+    if (L >= 4 && (a < 3 || a > 9) && (b < 3 || b > 9) && Math.random() < 0.8) continue;
+    const isDiv = Math.random() < p.divChance;
+    let label, answer, key;
+    if (isDiv){
+      // a × b = c  →  c : a = b
+      label = `${a*b} : ${a}`; answer = b; key = `${a*b}:${a}`;
+    } else {
+      if (Math.random() < .5) [a,b] = [b,a];
+      label = `${a} × ${b}`; answer = a*b; key = Math.min(a,b)+'x'+Math.max(a,b);
+    }
+    if (active.includes(answer)) continue;               // unikamy dwóch autobusów z tym samym wynikiem
+    if (G.recent.includes(key) && t < 70) continue;
+    G.recent.push(key); if (G.recent.length > 10) G.recent.shift();
+    task = { label, answer };
     break;
   }
-  if (Math.random() < .5) [a,b] = [b,a];
-  return [a,b];
+  return task;
 }
 
 function spawn(){
@@ -396,8 +438,9 @@ function spawn(){
   const free = [];
   for (let i=0;i<LANES;i++) if (!busy.has(i)) free.push(i);
   if (!free.length) return false;
+  const task = makeTask();
+  if (!task) return false;
   const lane = free[rand(0,free.length-1)];
-  const [a,b] = makePair();
   const road = roads[lane];
   const el = document.createElement('div');
   el.className = 'bus moving';
@@ -405,7 +448,7 @@ function spawn(){
   el.innerHTML = `<svg viewBox="0 0 260 108" xmlns="http://www.w3.org/2000/svg">${busSVG(col, rand(100,199))}</svg>`;
   road.appendChild(el);
   const bus = {
-    id: ++G.busId, lane, a, b, product:a*b, state:'arriving',
+    id: ++G.busId, lane, label:task.label, answer:task.answer, state:'arriving',
     x: road.clientWidth + 10, vx:0, el, road,
     pbar: el.querySelector('.pbar'), ptext: el.querySelector('.ptext'),
     patience:0, maxPatience: params().patience
@@ -420,7 +463,7 @@ function arrive(bus){
   bus.patience = bus.maxPatience;
   bus.el.classList.remove('moving');
   bus.el.classList.add('waiting','arrive-pop');
-  bus.ptext.textContent = `${bus.a} × ${bus.b}`;
+  bus.ptext.textContent = bus.label;
   SFX.arrive();
   checkInput();
 }
@@ -433,7 +476,7 @@ function depart(bus){
 }
 
 function solve(bus){
-  bus.ptext.textContent = String(bus.product);
+  bus.ptext.textContent = String(bus.answer);
   bus.el.classList.add('solved');
   depart(bus);
   G.score++;
@@ -453,16 +496,18 @@ function levelMsg(){
   const p = params();
   if (G.level === 2) return 'Więcej autobusów i większe liczby!';
   if (G.level === 3) return 'Cała tabliczka do 10 × 10!';
+  if (G.level === 4) return 'Coraz więcej trudnych działań!';
+  if (G.level === 5) return 'Nowość: dzielenie! ➗';
   return p.maxBuses >= 5 ? 'Godziny szczytu — wszystkie perony!' : 'Autobusy przyjeżdżają szybciej!';
 }
 
 function miss(bus){
   bus.el.classList.add('missed');
-  bus.ptext.textContent = `${bus.a}×${bus.b}=${bus.product}`;
-  bus.ptext.setAttribute('font-size','25');
+  bus.ptext.textContent = `${bus.label.replace(/ /g,'')}=${bus.answer}`;
+  bus.ptext.setAttribute('font-size','24');
   depart(bus);
   G.lives--;
-  G.missed.push(`${bus.a} × ${bus.b} = ${bus.product}`);
+  G.missed.push(`${bus.label} = ${bus.answer}`);
   renderHearts(true);
   SFX.miss();
   floatText(bus, '💔', 'minus');
@@ -525,9 +570,9 @@ function checkInput(){
   if (!G.typed){ renderDisplay(); return; }
   const n = parseInt(G.typed, 10);
   const waiting = G.buses.filter(b => b.state === 'waiting');
-  const matches = waiting.filter(b => b.product === n).sort((x,y) => x.patience - y.patience);
+  const matches = waiting.filter(b => b.answer === n).sort((x,y) => x.patience - y.patience);
   const longer = waiting.some(b => {
-    const s = String(b.product);
+    const s = String(b.answer);
     return s.length > G.typed.length && s.startsWith(G.typed);
   });
   if (matches.length){
@@ -536,7 +581,7 @@ function checkInput(){
       // np. wpisano "4", a czeka też autobus z wynikiem 40 – chwilę czekamy na kolejną cyfrę
       renderDisplay('wait');
       pendingT = setTimeout(() => {
-        const m = G.buses.find(b => b.state === 'waiting' && b.product === parseInt(G.typed,10));
+        const m = G.buses.find(b => b.state === 'waiting' && b.answer === parseInt(G.typed,10));
         if (m) accept(m);
       }, 900);
     }
